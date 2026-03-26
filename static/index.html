@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terminal Town</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏘️</text></svg>" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="top-bar">
+      <div id="town-title">Terminal Town</div>
+      <div id="stats-bar">
+        <div class="stat-item">
+          <span class="stat-icon">👥</span>
+          <span>Citizens:</span>
+          <span class="stat-value" id="stat-total">0</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-icon">⚡</span>
+          <span>CPU:</span>
+          <span class="stat-value" id="stat-cpu">0%</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-icon">🧠</span>
+          <span>MEM:</span>
+          <span class="stat-value" id="stat-mem">0%</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-icon">⭐</span>
+          <span>Rep:</span>
+          <span class="stat-value" id="stat-rep">50</span>
+        </div>
+        <div class="stat-item"><button id="btn-music" onclick="toggleMusic()">♪ OFF</button></div>
+        <div class="stat-item"><button id="btn-ach" onclick="toggleAchievements()">★</button></div>
+        <div class="stat-item" id="clock">00:00</div>
+      </div>
+    </div>
+    <div id="news-ticker"><span id="ticker-content">Waiting for git activity...</span></div>
+  </div>
+
+  <!-- Legend -->
+  <div id="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#b06eff"></div> AI / Claude</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ff9933"></div> Servers</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#33aaff"></div> Docker</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#33dd66"></div> Terminals</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ff5577"></div> Workers</div>
+  </div>
+
+  <!-- Info Panel -->
+  <div id="info-panel">
+    <div class="panel-header">
+      <span class="citizen-name" id="panel-name"></span>
+      <span class="citizen-type" id="panel-type"></span>
+    </div>
+    <div class="citizen-subtitle" id="panel-subtitle"></div>
+    <div class="stat-bars">
+      <div class="bar-group">
+        <div class="bar-label"><span>HP</span><span id="panel-hp-val"></span></div>
+        <div class="bar-track"><div class="bar-fill hp" id="panel-hp"></div></div>
+      </div>
+      <div class="bar-group">
+        <div class="bar-label"><span>MP</span><span id="panel-mp-val"></span></div>
+        <div class="bar-track"><div class="bar-fill mp" id="panel-mp"></div></div>
+      </div>
+    </div>
+    <div class="citizen-cmd" id="panel-cmd"></div>
+    <div class="citizen-meta" id="panel-meta"></div>
+    <div class="panel-actions">
+      <button id="btn-focus" onclick="focusSelected()">[ Go To ]</button>
+      <button id="btn-open-terminal" onclick="openTerminalForSelected()">[ Shell ]</button>
+      <button id="btn-logs" onclick="openLogsForSelected()">[ Logs ]</button>
+      <button id="btn-battle" onclick="startBattle()">[ Battle ]</button>
+      <button id="btn-banish" onclick="banishSelected()">[ Banish ]</button>
+    </div>
+  </div>
+
+  <!-- Terminal Panel (slides up from bottom) -->
+  <div id="terminal-panel">
+    <div id="terminal-header">
+      <span id="terminal-title">Terminal</span>
+      <button id="btn-close-terminal" onclick="closeTerminal()">[ X ]</button>
+    </div>
+    <div id="terminal-container"></div>
+  </div>
+
+  <!-- Minimap -->
+  <div id="minimap">
+    <canvas id="minimap-canvas" width="160" height="120"></canvas>
+  </div>
+
+  <!-- Toasts -->
+  <div id="toasts"></div>
+
+  <!-- Search overlay -->
+  <div id="search-overlay">
+    <input id="search-input" type="text" placeholder="Search citizens or projects..." autocomplete="off" spellcheck="false" />
+    <div id="search-results"></div>
+  </div>
+
+  <!-- Battle overlay -->
+  <div id="battle-overlay">
+    <div id="battle-header">PROCESS BATTLE</div>
+    <div id="battle-arena">
+      <div class="battle-side left">
+        <div class="battle-name" id="battle-name-l"></div>
+        <div class="battle-sprite" id="battle-sprite-l"></div>
+        <div class="battle-hp-bar"><div class="battle-hp-fill" id="battle-hp-l"></div></div>
+      </div>
+      <div id="battle-vs">VS</div>
+      <div class="battle-side right">
+        <div class="battle-name" id="battle-name-r"></div>
+        <div class="battle-sprite" id="battle-sprite-r"></div>
+        <div class="battle-hp-bar"><div class="battle-hp-fill" id="battle-hp-r"></div></div>
+      </div>
+    </div>
+    <div id="battle-log"></div>
+    <button id="battle-close" onclick="closeBattle()">[ Close ]</button>
+  </div>
+
+  <!-- Achievements panel -->
+  <div id="achievements-panel">
+    <div class="ach-header">Achievements</div>
+    <div id="ach-list"></div>
+  </div>
+
+  <!-- Quest log -->
+  <div id="quest-log">
+    <div class="quest-header">Quests</div>
+    <div id="quest-list"></div>
+  </div>
+
+  <!-- Newspaper overlay -->
+  <div id="newspaper-overlay">
+    <div class="newspaper">
+      <div class="np-masthead">THE TERMINAL TIMES</div>
+      <div class="np-date" id="np-date"></div>
+      <div id="np-headlines"></div>
+      <button class="np-close" onclick="closeNewspaper()">[ Close ]</button>
+    </div>
+  </div>
+
+  <!-- Stats dashboard -->
+  <div id="stats-overlay">
+    <div class="stats-dashboard">
+      <div class="stats-header">Town Statistics <button onclick="closeStats()">[ X ]</button></div>
+      <div class="stats-charts">
+        <div><div class="chart-label">Population</div><canvas id="chart-pop" width="350" height="100"></canvas></div>
+        <div><div class="chart-label">CPU %</div><canvas id="chart-cpu-hist" width="350" height="100"></canvas></div>
+        <div><div class="chart-label">Memory %</div><canvas id="chart-mem-hist" width="350" height="100"></canvas></div>
+      </div>
+      <div id="stats-summary"></div>
+    </div>
+  </div>
+
+  <!-- Process tree -->
+  <div id="tree-overlay">
+    <div class="tree-panel">
+      <div class="tree-header">Process Family Tree <button onclick="closeTree()">[ X ]</button></div>
+      <canvas id="tree-canvas" width="800" height="500"></canvas>
+    </div>
+  </div>
+
+  <!-- QR spectate -->
+  <div id="qr-overlay">
+    <div class="qr-panel">
+      <div class="qr-title">Spectate on Mobile</div>
+      <div id="qr-container"></div>
+      <div class="qr-url" id="qr-url"></div>
+      <button onclick="closeQR()">[ Close ]</button>
+    </div>
+  </div>
+
+  <!-- Scanline overlay -->
+  <div id="scanlines"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="/static/game.js"></script>
+</body>
+</html>

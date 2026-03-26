@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Terminal Town - Spectate</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a1a;color:#e0e0e0;font-family:'Courier New',monospace;padding:15px}
+h1{color:#ffd700;font-size:18px;text-align:center;margin-bottom:5px;letter-spacing:3px}
+.subtitle{text-align:center;color:#555;font-size:11px;margin-bottom:15px}
+.stats{display:flex;justify-content:center;gap:20px;margin-bottom:15px;font-size:13px}
+.stat{text-align:center}.stat-val{color:#ffd700;font-size:20px;font-weight:bold}
+.stat-label{color:#666;font-size:10px}
+.project{background:rgba(255,255,255,0.03);border:1px solid #222;border-radius:4px;margin-bottom:8px;padding:10px}
+.project-name{color:#ffd700;font-size:13px;font-weight:bold;margin-bottom:5px}
+.citizen{display:flex;justify-content:space-between;padding:3px 0;font-size:11px;color:#aaa;border-bottom:1px solid #111}
+.citizen .name{color:#fff}.citizen .type{padding:1px 6px;border-radius:2px;font-size:9px}
+.type-ai{background:#6a0dad;color:#d8b4fe}.type-server{background:#b45309;color:#fde68a}
+.type-terminal{background:#166534;color:#bbf7d0}.type-worker{background:#9f1239;color:#fecdd3}
+.type-container{background:#0369a1;color:#bae6fd}.type-docker{background:#0369a1;color:#bae6fd}
+#status{text-align:center;color:#333;font-size:10px;margin-top:10px}
+</style>
+</head>
+<body>
+<h1>Terminal Town</h1>
+<div class="subtitle">Live Spectator View</div>
+<div class="stats">
+  <div class="stat"><div class="stat-val" id="s-count">-</div><div class="stat-label">Citizens</div></div>
+  <div class="stat"><div class="stat-val" id="s-cpu">-</div><div class="stat-label">CPU %</div></div>
+  <div class="stat"><div class="stat-val" id="s-mem">-</div><div class="stat-label">MEM %</div></div>
+</div>
+<div id="projects"></div>
+<div id="status">Connecting...</div>
+<script>
+function connect(){
+  const ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws');
+  ws.onopen=()=>{document.getElementById('status').textContent='Connected';};
+  ws.onclose=()=>{document.getElementById('status').textContent='Disconnected. Reconnecting...';setTimeout(connect,3000);};
+  ws.onmessage=e=>{try{render(JSON.parse(e.data));}catch(err){}};
+}
+function render(data){
+  const c=data.citizens||[];
+  document.getElementById('s-count').textContent=c.length;
+  document.getElementById('s-cpu').textContent=(data.summary?.total_cpu||0).toFixed(1);
+  document.getElementById('s-mem').textContent=(data.summary?.total_memory||0).toFixed(1);
+  const byProj={};
+  c.forEach(ci=>{(byProj[ci.projectDisplay||ci.project||'System']||(byProj[ci.projectDisplay||ci.project||'System']=[])).push(ci);});
+  const el=document.getElementById('projects');
+  el.innerHTML=Object.entries(byProj).sort((a,b)=>b[1].length-a[1].length).map(([proj,cits])=>
+    '<div class="project"><div class="project-name">'+proj+' ('+cits.length+')</div>'+
+    cits.map(ci=>'<div class="citizen"><span class="name">'+ci.name+'</span><span>'+ci.subtitle+'</span><span class="type type-'+ci.type+'">'+ci.type+'</span></div>').join('')+
+    '</div>'
+  ).join('');
+}
+connect();
+</script>
+</body>
+</html>
